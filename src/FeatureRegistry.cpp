@@ -59,14 +59,14 @@ std::vector<CategoryDef> buildCategories() {
         c.name = "Global";
         c.desc = "Core timing, noclip, auto click, and level controls.";
         c.items = {
-            tog("safe-mode", "Safe Mode", false, "Blocks noclip, timing, auto click, hitboxes, and level-complete cheats."),
+            tog("safe-mode", "Safe Mode", false, "Blocks every cheat option until you turn it off."),
             tog("noclip", "Noclip", false, "Pass through hazards and objects without dying."),
             tog("noclip-p1", "Noclip Player 1", true, "Let noclip protect player 1."),
             tog("noclip-p2", "Noclip Player 2", true, "Let noclip protect player 2."),
             tog("noclip-accuracy", "Noclip Accuracy", false, "Show noclip accuracy and blocked hit count."),
             tog("noclip-flash", "Noclip Flash", false, "Flash the screen when noclip blocks a hit."),
-            tog("noclip-limit", "Noclip Accuracy Limit", false, "End the attempt when noclip accuracy drops below the limit."),
-            tog("auto-safe-mode", "Auto Safe Mode", false, "Turn noclip off when noclip accuracy drops below the limit."),
+            tog("noclip-limit", "Noclip Accuracy Limit", false, "Use the accuracy limit option below."),
+            tog("auto-safe-mode", "Auto Safe Mode", false, "Turn noclip off when accuracy drops below the limit."),
             tog("ignore-damage", "Ignore Damage", false, "Ask the game to ignore damage for this level."),
             tog("auto-click", "Auto Click", false, "Hold jump automatically. Smart mode needs the floor."),
             tog("auto-restart", "Auto Restart", false, "Restart the attempt after a short delay when you die."),
@@ -77,8 +77,8 @@ std::vector<CategoryDef> buildCategories() {
                 "Choose where the speedhack multiplier is applied."),
             chc("tps", "Physics TPS", {"60", "90", "120", "180", "240", "360"}, 0,
                 "Scale the delta time of gameplay physics."),
-            chc("fps-target", "FPS Target", {"Default", "60", "90", "120", "144", "240", "480", "Unlimited"}, 0,
-                "Set a frame limit. Default keeps the game's own frame interval."),
+            chc("fps-target", "FPS Target", {"60", "90", "120", "144", "240", "480", "Unlimited"}, 0,
+                "Request a new frame interval from the director."),
             chc("auto-click-cps", "Auto Click Rate", {"1", "2", "3", "4", "5", "6", "8", "10", "12", "15"}, 3,
                 "Clicks per second used by Auto Click."),
             chc("auto-click-mode", "Auto Click Mode", {"Pulse", "Hold", "Smart"}, 0,
@@ -255,10 +255,10 @@ std::vector<CategoryDef> buildCategories() {
             tog("replay-auto-save", "Auto Save Slot 1 On Stop", true, "Save the current recording to slot 1 when recording ends."),
             tog("replay-auto-load", "Auto Load Slot 1 On Start", false, "Load saved slot 1 when a level starts."),
             tog("replay-show-badge", "Show Replay Badge", true, "Show a small REC or PLAY badge on screen."),
-            act("replay-record-toggle", "Toggle Recording", "Restart and record inputs, or stop and keep them."),
-            act("replay-play-toggle", "Toggle Replay Playback", "Restart and play the current inputs, or stop playback."),
-            act("replay-start-record", "Start Recording", "Restart the level, clear the input list, and record."),
-            act("replay-start-play", "Play Current Replay", "Restart the level and play the inputs in memory."),
+            act("replay-record-toggle", "Toggle Recording", "Start recording inputs, or stop and keep them."),
+            act("replay-play-toggle", "Toggle Replay Playback", "Start or stop playback of the current input list."),
+            act("replay-start-record", "Start Recording", "Clear the input list and start a new recording."),
+            act("replay-start-play", "Play Current Replay", "Play the inputs currently in memory."),
             act("replay-stop", "Stop Recording / Playback", "Stop any active recording or playback."),
             act("replay-clear", "Clear Current Replay", "Erase the inputs in memory.", true),
             act("replay-save-1", "Save To Slot 1", "Store the current input list in Geode save slot 1."),
@@ -328,7 +328,7 @@ std::vector<CategoryDef> buildCategories() {
             act("icon-randomize", "Randomize Cube", "Pick a random cube icon from 1 to 12."),
             act("icon-randomize-all", "Randomize All Icons", "Randomize every vehicle, color and death effect."),
             act("icon-apply", "Apply Icon Hack Now", "Enable Icon Hack and apply the current choices."),
-            act("icon-reset", "Restore Original Icons", "Turn Icon Hack off and restore your original icons."),
+            act("icon-reset", "Restore Default Icons", "Turn Icon Hack off and restore your original icons."),
             act("icon-ruby-preset", "Apply Ruby Icon Preset", "Set cube 4, ruby colors, glow on, and enable Icon Hack."),
         };
         cats.push_back(std::move(c));
@@ -340,23 +340,23 @@ std::vector<CategoryDef> buildCategories() {
     {
         CategoryDef c;
         c.key = "menu";
-        c.name = "Menu";
+        c.name = "Ruby Lite";
         c.desc = "Theme, glass, animation, icon, search, and layout controls.";
         c.items = {
             tog("ui-soft-shadow", "Soft Panel Shadow", true, "Draw a soft shadow behind the main panel."),
             tog("ui-glass-rim", "Glass Rim Light", true, "Draw a bright rim around the glass panel."),
-            tog("ui-accent-glow", "Accent Glow", true, "Draw a red glow around the glass panel."),
+            tog("ui-accent-glow", "Accent Glow", true, "Draw a red glow around active controls."),
             tog("ui-tile-glow", "Enabled Tile Glow", true, "Highlight enabled tiles with a red rim."),
-            tog("ui-liquid-sweep", "Liquid Sweep Highlight", true, "Animate a slow ruby glint along the top edge."),
+            tog("ui-liquid-sweep", "Liquid Sweep Highlight", true, "Animate a slow light sweep across the glass."),
             tog("ui-glass-noise", "Glass Noise", false, "Add fine glass grain to the main panel."),
             tog("ui-open-ring", "Open Ring Burst", true, "Play the liquid ring burst from the icon when opening."),
             tog("ui-open-bounce", "Open Scale Bounce", true, "Use a springy scale bounce for the opening."),
             tog("ui-smooth-anim", "Smooth Animations", true, "Animate open, close, and press feedback."),
             tog("ui-fade-backdrop", "Fade Backdrop", true, "Fade the dark backdrop in and out."),
             tog("ui-backdrop-close", "Close On Backdrop Tap", true, "Close the menu when you tap outside the panel."),
-            tog("ui-category-dots", "Category Icons", true, "Draw a small red marker beside each category."),
-            tog("ui-show-count", "Show Feature Count", true, "Show counts on categories, sidebar and footer."),
-            tog("ui-version-pill", "Show Version Pill", true, "Show the version pill beside the title."),
+            tog("ui-category-dots", "Category Icons", false, "Draw a small red marker beside each category."),
+            tog("ui-show-count", "Show Feature Count", false, "Show counts on categories, sidebar and footer."),
+            tog("ui-version-pill", "Show Version Pill", false, "Show the version pill beside the title."),
             tog("ui-scrollbar", "Show Scrollbar", true, "Draw the scrollbar in the tile area."),
             tog("ui-desktop-icon", "Show Icon On Desktop", false, "Also show the floating ruby icon on PC."),
             tog("ui-lock-icon", "Lock Icon Position", false, "Stop the floating ruby icon from being dragged."),
@@ -381,7 +381,7 @@ std::vector<CategoryDef> buildCategories() {
             chc("ui-scale", "Panel Scale", {"80%", "90%", "100%", "110%", "120%"}, 2, "Overall UI scale."),
             chc("ui-corner", "Corner Style", {"Sharp", "Soft", "Rounded", "Pill"}, 2, "Corner radius of the panel and tiles."),
             chc("ui-anim-speed", "Animation Speed", {"Instant", "Fast", "Normal", "Relaxed"}, 2, "Speed of the open and close animation."),
-            chc("ui-icon-size", "Icon Size", {"44 px", "52 px", "60 px", "68 px", "76 px"}, 2, "Size of the floating ruby icon."),
+            chc("ui-icon-size", "Icon Size", {"60 px", "72 px", "84 px", "96 px", "108 px"}, 2, "Size of the floating ruby icon."),
             chc("ui-icon-opacity", "Icon Opacity", {"55%", "70%", "85%", "100%"}, 2, "Opacity of the floating ruby icon."),
             chc("ui-row-density", "Row Density", {"Cozy", "Comfortable", "Compact"}, 1, "Height of the feature tiles."),
             chc("ui-glass-tint", "Glass Tint", {"10%", "20%", "30%", "40%"}, 1, "Amount of red tint in the glass."),
