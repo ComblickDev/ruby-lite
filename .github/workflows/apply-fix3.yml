@@ -1,0 +1,33 @@
+name: Apply merged v1.1.0 fixes
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Apply patch and commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat p3_0 p3_1 | tr -d '\n' | base64 -d | gunzip > /tmp/update3.patch
+          sha256sum /tmp/update3.patch
+          echo "b9b437d3a81e107fdb58e4cd8e734cd72e885d89b897157c6178ecdb7a7979b7  /tmp/update3.patch" | sha256sum -c -
+          git apply --whitespace=nowarn /tmp/update3.patch
+          rm -f p3_0 p3_1
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Keep redesigned UI and restore v1.1.0 fixes"
+          git push origin HEAD:main
+          echo "Pushed $(git rev-parse HEAD)"
