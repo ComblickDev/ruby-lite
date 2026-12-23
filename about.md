@@ -18,9 +18,9 @@ Ruby Lite is a red liquid-glass mod menu for Geometry Dash, built for Geode 6.1.
 - **Replay:** a simple input recorder and player with three saved slots.
 - **Creator:** level info HUD widgets and clipboard helpers.
 - **Icon:** an icon hack with cube, vehicle, color, effect, glow, and randomizer controls.
-- **Menu:** theme, glass, layout, icon, search, and animation controls.
+- **Ruby Lite:** theme, glass, layout, icon, search, and animation controls.
 
-All toggles and choices save automatically. Use **Reset All Menu Settings** in the Menu tab to restore the look.
+All toggles and choices save automatically. Use **Reset All Menu Settings** in the Ruby Lite tab to restore the look.
 
 ## v1.1.0 fixes
 
