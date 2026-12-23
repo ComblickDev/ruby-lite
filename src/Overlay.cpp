@@ -591,7 +591,7 @@ void RubyOverlay::openMenu() {
         from = clampIconPos(iconBasePos());
     } else {
         // Desktop without the floating icon: open from the center of the screen.
-        from = {m_winSize.width * 0.5f, m_winSize.height * 0.5f};
+        from = CCPoint{m_winSize.width * 0.5f, m_winSize.height * 0.5f};
     }
     m_openFromWorldX = from.x;
     m_openFromWorldY = from.y;
