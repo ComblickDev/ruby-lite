@@ -30,16 +30,6 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: "20"
-
-      - name: Render Ruby Lite icons
-        run: |
-          npm install --no-save --no-package-lock sharp@0.33.5
-          node scripts/render-icons.cjs
-
       - name: Build Geode mod
         uses: geode-sdk/build-geode-mod@main
         with:
@@ -73,11 +63,13 @@ jobs:
         run: |
           set -euo pipefail
           ls -la "${{ steps.build.outputs.build-output }}"
-          if ! gh release view v1.0.0 >/dev/null 2>&1; then
-            gh release create v1.0.0 --title "Ruby Lite v1.0.0" --notes-file RELEASE_NOTES.md
+          if ! gh release view v1.1.0 >/dev/null 2>&1; then
+            gh release create v1.1.0 --title "Ruby Lite v1.1.0" --notes-file RELEASE_NOTES.md
+          else
+            gh release edit v1.1.0 --title "Ruby Lite v1.1.0" --notes-file RELEASE_NOTES.md
           fi
           for f in "${{ steps.build.outputs.build-output }}"/*.geode; do
-            gh release upload v1.0.0 "$f" --clobber
+            gh release upload v1.1.0 "$f" --clobber
           done
           echo "Published:"
-          gh release view v1.0.0 --json assets --jq '.assets[] | .name + " " + .url'
+          gh release view v1.1.0 --json assets --jq '.assets[] | .name + " " + .url'
