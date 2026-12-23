@@ -10,46 +10,8 @@ permissions:
   contents: write
 
 jobs:
-  prepare:
-    name: Prepare source
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Import source archive
-        shell: bash
-        run: |
-          set -euo pipefail
-          if [ -d src ]; then
-            echo "Source already present."
-            exit 0
-          fi
-          ok=0
-          for url in "https://paste.rs/DbHcD" "https://paste.c-net.org/ThrilledReceiver"; do
-            echo "Fetching $url"
-            if curl -fsSL --retry 4 --retry-delay 3 --max-time 90 -o /tmp/ruby-src.b64 "$url" \
-              && base64 -d /tmp/ruby-src.b64 > /tmp/ruby-src.tar.xz \
-              && echo "9cb72ecd6ab776799da9972be7f38f3b58bf0faf2ea7b01246726607b8f07434  /tmp/ruby-src.tar.xz" | sha256sum -c -; then
-              ok=1
-              break
-            fi
-          done
-          if [ "$ok" != "1" ]; then
-            echo "Could not download the source archive."
-            exit 1
-          fi
-          tar -xJf /tmp/ruby-src.tar.xz
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
-          git commit -m "Add Ruby Lite v1.0.0 source"
-          git push origin HEAD:main
-          echo "Source imported."
-
   build:
     name: Build ${{ matrix.name }}
-    needs: [prepare]
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -58,12 +20,6 @@ jobs:
           - name: Windows
             os: windows-latest
             target: Win64
-          - name: macOS
-            os: macos-latest
-            target: MacOS
-          - name: iOS
-            os: macos-latest
-            target: iOS
           - name: Android 32-bit
             os: ubuntu-latest
             target: Android32
@@ -73,8 +29,6 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
-        with:
-          ref: main
 
       - name: Build Geode mod
         uses: geode-sdk/build-geode-mod@main
@@ -101,8 +55,6 @@ jobs:
 
       - name: Checkout release notes
         uses: actions/checkout@v7
-        with:
-          ref: main
 
       - name: Publish GitHub release
         env:

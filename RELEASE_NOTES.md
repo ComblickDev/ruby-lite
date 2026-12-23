@@ -11,7 +11,7 @@ Ruby Lite is a red liquid-glass mod menu for Geometry Dash 2.2091 on Geode 6.1.0
 - **Replay tools:** record and play inputs, loop, auto-record, auto-play, and three saved slots.
 - **Icon hack:** cube, ship, ball, UFO, wave, robot, spider, swing, colors, death effect, glow, randomizer, and restore.
 - **HUD widgets:** FPS, TPS, clock, level info, progress, attempts, CPS, noclip accuracy, replay status, and more.
-- **Builds:** Windows, macOS, iOS, Android 32-bit, and Android 64-bit in one `.geode`.
+- **Builds:** Windows, Android 32-bit, and Android 64-bit in one `.geode`.
 
 ## Install
 

@@ -14,7 +14,7 @@ A red liquid-glass mod menu for **Geometry Dash 2.2091** on **Geode 6.1.0**.
 
 ## Build
 
-The included GitHub Actions workflow builds Windows, macOS, iOS, Android 32-bit, and Android 64-bit, combines them into one `.geode`, and publishes it to the `v1.0.0` release.
+The included GitHub Actions workflow builds Windows, Android 32-bit, and Android 64-bit, combines them into one `.geode`, and publishes it to the `v1.0.0` release.
 
 The workflow is also available from the **Actions** tab with manual dispatch.
 
