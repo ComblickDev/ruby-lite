@@ -30,6 +30,16 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Render Ruby Lite icons
+        run: |
+          npm install --no-save --no-package-lock sharp@0.33.5
+          node scripts/render-icons.cjs
+
       - name: Build Geode mod
         uses: geode-sdk/build-geode-mod@main
         with:
