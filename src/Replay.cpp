@@ -19,6 +19,7 @@ std::vector<Event> g_events;
 bool g_recording = false;
 bool g_playing = false;
 bool g_injecting = false;
+bool g_resetForPlayback = false;
 int g_recTick = 0;
 int g_playTick = 0;
 size_t g_playIdx = 0;
@@ -92,6 +93,7 @@ void onLevelInit(PlayLayer* pl) {
     (void)pl;
     g_recording = false;
     g_playing = false;
+    g_resetForPlayback = false;
     g_recTick = 0;
     g_playTick = 0;
     g_playIdx = 0;
@@ -110,6 +112,7 @@ void onLevelInit(PlayLayer* pl) {
 
 void onLevelReset(PlayLayer* pl) {
     (void)pl;
+    if (g_resetForPlayback) return;
     if (g_playing) {
         if (Ruby::on("replay-loop")) {
             g_playIdx = 0;
@@ -219,6 +222,20 @@ void startPlayback() {
     g_playing = true;
     g_playTick = 0;
     g_playIdx = 0;
+}
+
+void playFromStart() {
+    if (g_events.empty()) return;
+    auto* pl = PlayLayer::get();
+    if (!pl) return;
+    if (g_recording) {
+        stopRecording(false);
+    }
+    g_playing = false;
+    g_resetForPlayback = true;
+    pl->resetLevelFromStart();
+    g_resetForPlayback = false;
+    startPlayback();
 }
 
 void stopPlayback() {

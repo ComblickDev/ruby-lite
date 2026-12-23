@@ -24,6 +24,7 @@ bool handleButton(GJBaseGameLayer* layer, bool down, int button, bool isPlayer1)
 void startRecording();
 void stopRecording(bool autoSave = true);
 void startPlayback();
+void playFromStart();
 void stopPlayback();
 void stopAll();
 void clear();

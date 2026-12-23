@@ -49,6 +49,28 @@ struct IconSnapshot {
 };
 IconSnapshot g_icons;
 bool g_iconsApplied = false;
+double g_defaultAnimationInterval = 1.0 / 60.0;
+
+void refreshActivePlayers(GameManager* gm) {
+    auto* pl = PlayLayer::get();
+    if (!gm || !pl) return;
+    ccColor3B c1 = gm->colorForIdx(static_cast<int>(gm->m_playerColor));
+    ccColor3B c2 = gm->colorForIdx(static_cast<int>(gm->m_playerColor2));
+    for (auto* p : {pl->m_player1, pl->m_player2}) {
+        if (!p) continue;
+        p->updatePlayerFrame(static_cast<int>(gm->m_playerFrame));
+        if (p->m_isShip) p->updatePlayerShipFrame(static_cast<int>(gm->m_playerShip));
+        if (p->m_isBird) p->updatePlayerBirdFrame(static_cast<int>(gm->m_playerBird));
+        if (p->m_isBall) p->updatePlayerRollFrame(static_cast<int>(gm->m_playerBall));
+        if (p->m_isDart) p->updatePlayerDartFrame(static_cast<int>(gm->m_playerDart));
+        if (p->m_isRobot) p->updatePlayerRobotFrame(static_cast<int>(gm->m_playerRobot));
+        if (p->m_isSpider) p->updatePlayerSpiderFrame(static_cast<int>(gm->m_playerSpider));
+        if (p->m_isSwing) p->updatePlayerSwingFrame(static_cast<int>(gm->m_playerSwing));
+        p->setColor(c1);
+        p->setSecondColor(c2);
+        p->updatePlayerGlow();
+    }
+}
 
 std::string flagKey(std::string_view key) {
     return "f." + std::string(key);
@@ -147,6 +169,22 @@ void init() {
     g_flags.clear();
     g_choices.clear();
     auto* mod = Mod::get();
+
+    if (auto* dir = CCDirector::get()) {
+        double interval = dir->getAnimationInterval();
+        g_defaultAnimationInterval = interval > 0.0 ? interval : (1.0 / 60.0);
+    }
+
+    // v1.1.0 added "Default" as the first FPS Target option. Shift old saved
+    // values so existing choices keep the same frame limit.
+    if (mod->getSavedValue<int>("config-version", 0) < 1) {
+        int legacyFps = mod->getSavedValue<int>("c.fps-target", -1);
+        if (legacyFps >= 0) {
+            mod->setSavedValue<int>("c.fps-target", std::clamp(legacyFps + 1, 0, 7));
+        }
+        mod->setSavedValue<int>("config-version", 1);
+    }
+
     for (auto const& cat : categories()) {
         for (auto const& item : cat.items) {
             if (item.type == FType::Toggle) {
@@ -207,6 +245,7 @@ void restoreOriginalIcons(bool force) {
     gm->setPlayerDeathEffect(g_icons.deathEffect);
     gm->setPlayerGlow(g_icons.glow);
     g_iconsApplied = false;
+    refreshActivePlayers(gm);
 }
 
 void applyIconSettings() {
@@ -233,31 +272,23 @@ void applyIconSettings() {
     gm->setPlayerDeathEffect(choice("icon-death-effect") + 1);
     gm->setPlayerGlow(on("icon-glow"));
     g_iconsApplied = true;
-
-    // Push the colors and glow onto the players of the current level right away.
-    if (auto* pl = PlayLayer::get()) {
-        ccColor3B c1 = gm->colorForIdx(static_cast<int>(gm->m_playerColor));
-        ccColor3B c2 = gm->colorForIdx(static_cast<int>(gm->m_playerColor2));
-        for (auto* p : {pl->m_player1, pl->m_player2}) {
-            if (!p) continue;
-            p->setColor(c1);
-            p->setSecondColor(c2);
-            p->updatePlayerGlow();
-        }
-    }
+    refreshActivePlayers(gm);
 }
 
 void applyFpsTarget() {
-    static constexpr int targets[] = {60, 90, 120, 144, 240, 480, 0};
-    int idx = std::clamp(choice("fps-target"), 0, 6);
-    int fps = targets[idx];
+    static constexpr int targets[] = {0, 60, 90, 120, 144, 240, 480, -1};
+    int idx = std::clamp(choice("fps-target"), 0, 7);
+    int target = targets[idx];
     auto* dir = CCDirector::get();
     if (!dir) return;
-    if (fps <= 0) {
+    if (target == 0) {
+        dir->setAnimationInterval(g_defaultAnimationInterval);
+    }
+    else if (target < 0) {
         dir->setAnimationInterval(1.0 / 1000.0);
     }
     else {
-        dir->setAnimationInterval(1.0 / static_cast<double>(fps));
+        dir->setAnimationInterval(1.0 / static_cast<double>(target));
     }
 }
 

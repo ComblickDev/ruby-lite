@@ -6,5 +6,7 @@ build-*/
 .reference/
 .tmp-test/
 .assets/
+.cache/
+dist/
 *.log
 .DS_Store

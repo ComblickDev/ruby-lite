@@ -50,6 +50,10 @@ struct Runtime {
 
     bool hiddenP1 = false;
     bool hiddenP2 = false;
+    bool scaleOverridden1 = false;
+    bool scaleOverridden2 = false;
+    bool opacityOverridden1 = false;
+    bool opacityOverridden2 = false;
     bool colorOverridden1 = false;
     bool colorOverridden2 = false;
     bool randomColorsValid = false;
@@ -258,6 +262,8 @@ void updatePlayerVisuals(PlayLayer* pl, float dt) {
         if (!p) return;
         bool hide = p2 ? hideP2 : hideP1;
         bool& hiddenFlag = p2 ? g.hiddenP2 : g.hiddenP1;
+        bool& scaleFlag = p2 ? g.scaleOverridden2 : g.scaleOverridden1;
+        bool& opacityFlag = p2 ? g.opacityOverridden2 : g.opacityOverridden1;
         bool& colorFlag = p2 ? g.colorOverridden2 : g.colorOverridden1;
 
         if (hide) {
@@ -276,8 +282,26 @@ void updatePlayerVisuals(PlayLayer* pl, float dt) {
             p->m_trailingParticles->setVisible(!hideParticles);
         }
 
-        p->setOpacity(opacity);
-        p->setScale(scale);
+        // Leave the game's own alpha and size triggers alone at the default
+        // values. Only override while a non-default option is selected, and
+        // restore the default once when the option is turned back.
+        if (opacity < 255) {
+            p->setOpacity(opacity);
+            opacityFlag = true;
+        }
+        else if (opacityFlag) {
+            p->setOpacity(255);
+            opacityFlag = false;
+        }
+
+        if (std::abs(scale - 1.0f) > 0.001f) {
+            p->setScale(scale);
+            scaleFlag = true;
+        }
+        else if (scaleFlag) {
+            p->setScale(1.0f);
+            scaleFlag = false;
+        }
 
         switch (rotMode) {
             case 1: p->setRotation(0.0f); break;
@@ -436,6 +460,10 @@ void onPlayLayerInit(PlayLayer* pl) {
     g.restartTimer = -1.0f;
     g.hiddenP1 = false;
     g.hiddenP2 = false;
+    g.scaleOverridden1 = false;
+    g.scaleOverridden2 = false;
+    g.opacityOverridden1 = false;
+    g.opacityOverridden2 = false;
     g.colorOverridden1 = false;
     g.colorOverridden2 = false;
     g.randomColorsValid = false;
@@ -588,10 +616,14 @@ bool interceptDestroyPlayer(PlayLayer* pl, PlayerObject* player, GameObject* obj
     if (Ruby::on("noclip-limit") || Ruby::on("auto-safe-mode")) {
         float accuracy = getNoclipAccuracy();
         if (accuracy + 0.001f < noclipLimitAccuracy()) {
-            Ruby::setOn("noclip", false);
-            if (Ruby::on("practice-noclip")) {
-                Ruby::setOn("practice-noclip", false);
+            if (Ruby::on("auto-safe-mode")) {
+                Ruby::setOn("noclip", false);
+                if (Ruby::on("practice-noclip")) {
+                    Ruby::setOn("practice-noclip", false);
+                }
             }
+            // Noclip Accuracy Limit ends the attempt. Auto Safe Mode also
+            // switches noclip off so the next attempt is unprotected.
             return false;
         }
     }
@@ -914,22 +946,38 @@ bool runAction(std::string_view key, std::string& message) {
     // Replay actions
     // -----------------------------------------------------------------
     if (key == "replay-record-toggle") {
-        RubyReplay::toggleRecording();
-        message = RubyReplay::isRecording() ? "Recording started." : "Recording stopped.";
+        if (!requireLevel()) return false;
+        if (RubyReplay::isRecording()) {
+            RubyReplay::stopRecording(true);
+            message = "Recording stopped.";
+        }
+        else {
+            pl->resetLevelFromStart();
+            RubyReplay::startRecording();
+            message = "Recording from the start.";
+        }
         return true;
     }
     if (key == "replay-play-toggle") {
-        if (!RubyReplay::isPlaying() && !RubyReplay::hasEvents()) {
+        if (RubyReplay::isPlaying()) {
+            RubyReplay::stopPlayback();
+            message = "Replay stopped.";
+            return true;
+        }
+        if (!RubyReplay::hasEvents()) {
             message = "No replay inputs in memory.";
             return false;
         }
-        RubyReplay::togglePlayback();
-        message = RubyReplay::isPlaying() ? "Replay playing." : "Replay stopped.";
+        if (!requireLevel()) return false;
+        RubyReplay::playFromStart();
+        message = "Replay playing from the start.";
         return true;
     }
     if (key == "replay-start-record") {
+        if (!requireLevel()) return false;
+        pl->resetLevelFromStart();
         RubyReplay::startRecording();
-        message = "Recording started.";
+        message = "Recording from the start.";
         return true;
     }
     if (key == "replay-start-play") {
@@ -937,8 +985,9 @@ bool runAction(std::string_view key, std::string& message) {
             message = "No replay inputs in memory.";
             return false;
         }
-        RubyReplay::startPlayback();
-        message = "Replay playing.";
+        if (!requireLevel()) return false;
+        RubyReplay::playFromStart();
+        message = "Replay playing from the start.";
         return true;
     }
     if (key == "replay-stop") {

@@ -6,9 +6,9 @@
   },
   "id": "comblickdev.ruby-lite",
   "name": "Ruby Lite",
-  "version": "v1.0.0",
+  "version": "v1.1.0",
   "developer": "ComblickDev",
-  "description": "A polished red liquid-glass mod menu with 200+ tools, HUD widgets, a simple replay system, and an icon hack.",
+  "description": "A polished red liquid-glass mod menu for Geode 6.1.0 and Geometry Dash 2.2091. 212 tools, HUD widgets, replay, and icon hack.",
   "links": {
     "source": "https://github.com/ComblickDev/ruby-lite"
   },

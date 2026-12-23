@@ -8,6 +8,8 @@
 #include <Geode/ui/Label.hpp>
 #include <Geode/ui/OverlayManager.hpp>
 #include <Geode/ui/TextInput.hpp>
+#include <Geode/utils/Keyboard.hpp>
+#include <Geode/loader/SettingV3.hpp>
 #include <Geode/cocos/robtop/mouse_dispatcher/CCMouseDispatcher.h>
 
 #include <algorithm>
@@ -26,6 +28,7 @@ using namespace Ruby;
 
 namespace {
 
+constexpr char const* kVersion = "v1.1.0";
 constexpr float DW = 1280.f;
 constexpr float DH = 720.f;
 constexpr float PW = 1120.f;
@@ -221,6 +224,7 @@ private:
     CCSprite* m_iconSprite = nullptr;
     CCLayerColor* m_backdrop = nullptr;
     CCLayerColor* m_flashLayer = nullptr;
+    CCLayerColor* m_fadeLayer = nullptr;
     CCDrawNode* m_fxDraw = nullptr;
     CCDrawNode* m_hudDraw = nullptr;
     geode::TextInput* m_searchInput = nullptr;
@@ -338,13 +342,17 @@ private:
         static constexpr float vals[] = {44.f, 52.f, 60.f, 68.f, 76.f};
         float s = vals[std::clamp(Ruby::choice("ui-icon-size"), 0, 4)];
         if (m_winSize.width > 0.f && m_winSize.height > 0.f) {
-            s = std::min(s, std::min(m_winSize.width, m_winSize.height) * 0.19f);
+            // Keep the icon at the same relative size on every screen density.
+            float fit = std::min(m_winSize.width / DW, m_winSize.height / DH);
+            s *= std::clamp(fit, 0.45f, 3.0f);
+            s = std::min(s, std::min(m_winSize.width, m_winSize.height) * 0.20f);
         }
-        return s;
+        return std::max(24.f, s);
     }
     bool iconAllowed() const { return isMobile() || Ruby::on("ui-desktop-icon"); }
     CCPoint clampIconPos(CCPoint p) const {
-        float pad = std::max(12.f, m_iconSize * 0.52f);
+        // The glass texture is drawn at 1.2x the logical icon size.
+        float pad = std::max(12.f, m_iconSize * 0.62f);
         float x = std::clamp(p.x, pad, std::max(pad, m_winSize.width - pad));
         float y = std::clamp(p.y, pad, std::max(pad, m_winSize.height - pad));
         return {x, y};
@@ -431,6 +439,12 @@ bool RubyOverlay::init() {
     m_flashLayer->setVisible(false);
     addChild(m_flashLayer, 30);
 
+    m_fadeLayer = CCLayerColor::create({6, 3, 8, 0}, m_winSize.width, m_winSize.height);
+    m_fadeLayer->setAnchorPoint({0.f, 0.f});
+    m_fadeLayer->setPosition({0.f, 0.f});
+    m_fadeLayer->setVisible(false);
+    addChild(m_fadeLayer, 200);
+
     m_hudDraw = CCDrawNode::create();
     addChild(m_hudDraw, 12);
 
@@ -460,7 +474,7 @@ bool RubyOverlay::init() {
 
     m_titleGem = CCSprite::create("ruby-icon.png"_spr);
     if (m_titleGem) {
-        m_titleGem->setScale(46.f / 512.f);
+        m_titleGem->setScale(46.f / std::max(1.f, m_titleGem->getContentSize().width));
         m_titleGem->setPosition({42.f, PH - 38.f});
         m_panel->addChild(m_titleGem, 3);
     }
@@ -570,11 +584,14 @@ void RubyOverlay::openMenu() {
     clearSearch();
 
     m_iconSize = iconSizeSetting();
-    CCPoint from = clampIconPos(m_iconVisualPos);
+    CCPoint from{};
     if (m_iconSprite && m_iconSprite->isVisible()) {
         from = m_iconSprite->getPosition();
-    } else {
+    } else if (iconAllowed()) {
         from = clampIconPos(iconBasePos());
+    } else {
+        // Desktop without the floating icon: open from the center of the screen.
+        from = {m_winSize.width * 0.5f, m_winSize.height * 0.5f};
     }
     m_openFromWorldX = from.x;
     m_openFromWorldY = from.y;
@@ -612,7 +629,9 @@ void RubyOverlay::closeMenu() {
     m_animTime = 0.f;
     m_state = State::Closing;
     m_iconSize = iconSizeSetting();
-    CCPoint from = clampIconPos(m_iconVisualPos);
+    CCPoint from = iconAllowed()
+        ? clampIconPos(m_iconVisualPos)
+        : CCPoint{m_winSize.width * 0.5f, m_winSize.height * 0.5f};
     m_openFromWorldX = from.x;
     m_openFromWorldY = from.y;
     cancelPress();
@@ -929,6 +948,10 @@ void RubyOverlay::updateWindow() {
         m_flashLayer->setContentSize(win);
         m_flashLayer->setPosition({0.f, 0.f});
     }
+    if (m_fadeLayer) {
+        m_fadeLayer->setContentSize(win);
+        m_fadeLayer->setPosition({0.f, 0.f});
+    }
     m_iconSize = iconSizeSetting();
     if (m_state == State::Open || m_state == State::Opening) {
         rebuildAll();
@@ -977,6 +1000,10 @@ void RubyOverlay::update(float dt) {
             m_state = State::Closed;
             if (m_root) m_root->setVisible(false);
             if (m_backdrop) m_backdrop->setVisible(false);
+            if (m_fadeLayer) {
+                m_fadeLayer->setVisible(false);
+                m_fadeLayer->setOpacity(0);
+            }
         }
     }
 
@@ -1029,87 +1056,95 @@ void RubyOverlay::updateAnimations(float dt) {
         m_backdrop->setOpacity(static_cast<GLubyte>(std::clamp(dim * 255.f * factor, 0.f, 255.f)));
     }
 
-    // Panel.
-    if (m_panel) {
-        float baseX = (DW - PW) * 0.5f;
-        float baseY = (DH - PH) * 0.5f;
-        float cx = baseX + PW * 0.5f;
-        float cy = baseY + PH * 0.5f;
-        float scale = 1.f;
-        float posX = baseX;
-        float posY = baseY;
-        int opacity = 255;
+    // Panel. The anchored top-left corner is solved from the center position
+    // so the glass grows out of the ruby icon and folds back into it.
+    bool opening = m_state == State::Opening;
+    bool closing = m_state == State::Closing;
+    float baseX = (DW - PW) * 0.5f;
+    float baseY = (DH - PH) * 0.5f;
+    float centerX = baseX + PW * 0.5f;
+    float centerY = baseY + PH * 0.5f;
+    float posX = baseX;
+    float posY = baseY;
+    float scale = 1.f;
+    float veil = 0.f;
 
-        CCPoint iconDesign{
-            (m_openFromWorldX - m_rootPos.x) / m_rootScale,
-            (m_openFromWorldY - m_rootPos.y) / m_rootScale,
-        };
-        float fx = iconDesign.x - PW * 0.5f;
-        float fy = iconDesign.y - PH * 0.5f;
+    CCPoint iconDesign{
+        (m_openFromWorldX - m_rootPos.x) / std::max(0.05f, m_rootScale),
+        (m_openFromWorldY - m_rootPos.y) / std::max(0.05f, m_rootScale),
+    };
 
-        if (m_state == State::Opening) {
-            if (style == 0) {
-                // Liquid: grow out of the ruby icon with a springy scale.
-                float move = easeOutCubic(pct);
-                float sc = bounce ? (0.56f + (1.0f - 0.56f) * easeOutBack(pct)) : (0.74f + 0.26f * move);
-                posX = fx + (baseX - fx) * move;
-                posY = fy + (baseY - fy) * move;
-                scale = std::max(0.05f, sc);
-                opacity = static_cast<int>(255.f * std::clamp(pct * 2.6f, 0.f, 1.f));
-            } else if (style == 1) {
-                // Zoom.
-                float e = easeOutCubic(pct);
-                posX = baseX;
-                posY = baseY;
-                scale = bounce ? (0.58f + 0.42f * easeOutBack(pct)) : (0.82f + 0.18f * e);
-                opacity = static_cast<int>(255.f * std::clamp(pct * 3.0f, 0.f, 1.f));
-            } else if (style == 2) {
-                // Slide in from the right.
-                float e = bounce ? easeOutBack(pct) : easeOutCubic(pct);
-                posX = baseX + 190.f * (1.f - e);
-                posY = baseY;
-                scale = 1.f;
-                opacity = 255;
-            } else {
-                // Fade.
-                posX = baseX;
-                posY = baseY;
-                scale = 0.96f + 0.04f * easeOutCubic(pct);
-                opacity = static_cast<int>(255.f * std::clamp(pct * 1.7f, 0.f, 1.f));
+    if (opening) {
+        if (style == 0) {
+            // Liquid: springy scale from the icon center to the panel center.
+            float move = easeOutCubic(pct);
+            float sc = bounce ? (0.56f + 0.44f * easeOutBack(pct)) : (0.76f + 0.24f * move);
+            sc = std::max(0.05f, sc);
+            float cx = iconDesign.x + (centerX - iconDesign.x) * move;
+            float cy = iconDesign.y + (centerY - iconDesign.y) * move;
+            posX = cx - PW * 0.5f * sc;
+            posY = cy - PH * 0.5f * sc;
+            scale = sc;
+        } else if (style == 1) {
+            // Zoom from the center.
+            scale = bounce ? std::max(0.05f, 0.58f + 0.42f * easeOutBack(pct))
+                           : (0.82f + 0.18f * easeOutCubic(pct));
+            posX = centerX - PW * 0.5f * scale;
+            posY = centerY - PH * 0.5f * scale;
+        } else if (style == 2) {
+            // Slide in from the right.
+            float e = bounce ? easeOutBack(pct) : easeOutCubic(pct);
+            posX = baseX + 190.f * (1.f - e);
+            posY = baseY;
+        } else {
+            // Fade in from a dark veil.
+            float e = easeOutCubic(pct);
+            scale = 0.96f + 0.04f * e;
+            posX = centerX - PW * 0.5f * scale;
+            posY = centerY - PH * 0.5f * scale;
+            if (smooth && m_animDur > 0.02f) {
+                veil = 1.f - e;
             }
-        } else if (m_state == State::Closing) {
-            float e = easeInCubic(pct);
-            if (style == 0) {
-                posX = baseX + (fx - baseX) * e;
-                posY = baseY + (fy - baseY) * e;
-                scale = std::max(0.05f, 1.f - 0.36f * easeInBack(pct) * 0.5f - 0.16f * pct);
-                opacity = static_cast<int>(255.f * (1.f - 0.35f * pct));
-            } else if (style == 1) {
-                posX = baseX;
-                posY = baseY;
-                scale = std::max(0.05f, 1.f - 0.28f * e);
-                opacity = static_cast<int>(255.f * (1.f - 0.5f * pct));
-            } else if (style == 2) {
-                posX = baseX + 220.f * e;
-                posY = baseY;
-                scale = 1.f;
-                opacity = 255;
-            } else {
-                posX = baseX;
-                posY = baseY;
-                scale = 1.f - 0.04f * pct;
-                opacity = static_cast<int>(255.f * (1.f - pct));
-            }
-        } else if (m_state == State::Closed) {
-            opacity = 0;
         }
+    } else if (closing) {
+        float e = easeInCubic(pct);
+        if (style == 0) {
+            // Liquid: collapse back into the icon while shrinking.
+            float sc = std::max(0.05f, 0.56f + 0.44f * (1.f - e));
+            float cx = centerX + (iconDesign.x - centerX) * e;
+            float cy = centerY + (iconDesign.y - centerY) * e;
+            posX = cx - PW * 0.5f * sc;
+            posY = cy - PH * 0.5f * sc;
+            scale = sc;
+        } else if (style == 1) {
+            scale = std::max(0.05f, 0.58f + 0.42f * (1.f - e));
+            posX = centerX - PW * 0.5f * scale;
+            posY = centerY - PH * 0.5f * scale;
+        } else if (style == 2) {
+            posX = baseX + 220.f * e;
+            posY = baseY;
+        } else {
+            scale = 1.f - 0.06f * e;
+            posX = centerX - PW * 0.5f * scale;
+            posY = centerY - PH * 0.5f * scale - 18.f * e;
+        }
+    }
 
-        (void)cx;
-        (void)cy;
-        (void)opacity;
+    if (m_panel) {
         m_panel->setPosition({posX, posY});
         m_panel->setScale(scale);
         m_panel->setOpacity(255);
+    }
+
+    if (m_fadeLayer) {
+        if ((opening || closing) && veil > 0.003f) {
+            m_fadeLayer->setVisible(true);
+            m_fadeLayer->setColor({6, 3, 8});
+            m_fadeLayer->setOpacity(static_cast<GLubyte>(std::clamp(veil * 255.f, 0.f, 255.f)));
+        } else {
+            m_fadeLayer->setVisible(false);
+            m_fadeLayer->setOpacity(0);
+        }
     }
 
     // Flash layer (noclip hit feedback).
@@ -1132,7 +1167,7 @@ void RubyOverlay::updateIcon(float dt) {
 
     m_iconSize = iconSizeSetting();
     float baseSpriteW = m_iconSize * 1.20f;
-    float baseScale = baseSpriteW / 512.f;
+    float baseScale = baseSpriteW / std::max(1.f, m_iconSprite->getContentSize().width);
 
     if (!m_iconTouchActive) {
         m_iconPressAnim += (1.f - m_iconPressAnim) * std::clamp(dt * 16.f, 0.f, 1.f);
@@ -1493,7 +1528,7 @@ void RubyOverlay::rebuildAll() {
     drawRRBorder(m_panelDraw, 34.f, 34.f, 176.f, 86.f, 14.f, withAlpha(deep, 120.f),
                  withAlpha(accent, 95.f * ai + 30.f), 1.1f);
     addText(m_dynamic, "RUBY LITE", {46.f, 101.f}, 9.f, withAlpha(light, 240.f), 0.f, 0.5f, 100.f);
-    addText(m_dynamic, "ACTIVE CHEATS", {46.f, 86.f}, 7.8f, {255, 255, 255, 150}, 0.f, 0.5f, 130.f);
+    addText(m_dynamic, "ACTIVE FEATURES", {46.f, 86.f}, 7.8f, {255, 255, 255, 150}, 0.f, 0.5f, 130.f);
     addText(m_dynamic, std::to_string(activeTotal) + " / " + std::to_string(Ruby::featureCount()),
             {46.f, 67.f}, 16.f, {255, 255, 255, 255}, 0.f, 0.5f, 150.f);
     addText(m_dynamic, "Geode 6.1  /  GD 2.2091", {46.f, 48.f}, 7.4f, {255, 255, 255, 132}, 0.f, 0.5f, 150.f);
@@ -1503,7 +1538,7 @@ void RubyOverlay::rebuildAll() {
     if (Ruby::on("ui-version-pill")) {
         drawRRBorder(m_panelDraw, 202.f, PH - 49.f, 64.f, 22.f, 11.f, withAlpha(accent, 74.f * ai + 20.f),
                      withAlpha(light, 130.f * ai + 30.f), 1.1f);
-        addText(m_dynamic, "v1.0.0", {234.f, PH - 38.f}, 9.2f, withAlpha({255, 255, 255}, 240.f), 0.5f, 0.5f, 58.f);
+        addText(m_dynamic, kVersion, {234.f, PH - 38.f}, 9.2f, withAlpha({255, 255, 255}, 240.f), 0.5f, 0.5f, 58.f);
     }
 
     bool searchVisible = Ruby::on("ui-search-bar");
@@ -1662,9 +1697,18 @@ void RubyOverlay::rebuildAll() {
 
     // ---- Footer -----------------------------------------------------------
     if (Ruby::on("ui-tab-hint")) {
-        std::string hint = isMobile()
-            ? "Tap the ruby icon to open or close     /     Drag the icon to move it"
-            : "TAB  Open / Close     /     Drag the ruby icon to move it";
+        std::string hint;
+        if (isMobile()) {
+            hint = "Tap X or outside to close     /     Drag the icon to move it";
+        } else {
+            std::string key = "Tab";
+            auto binds = Mod::get()->getSettingValue<std::vector<geode::Keybind>>("open-menu-keybind");
+            if (!binds.empty()) key = binds.front().toString();
+            hint = key + "  Close";
+            if (Ruby::on("ui-desktop-icon")) {
+                hint += "     /     Drag the ruby icon to move it";
+            }
+        }
         addText(m_dynamic, hint, {CONTENT_X, 29.f}, 9.2f, {255, 255, 255, 142}, 0.f, 0.5f, 560.f);
     }
     if (showCount) {
@@ -1840,7 +1884,7 @@ void RubyOverlay::updateHud(float dt) {
     if (((hudEnabled && Ruby::on("hud-replay-tick")) || ("hud-replay-tick" == "hud-noclip-accuracy" && noclipInfo) || ("hud-replay-tick" == "hud-noclip-deaths" && noclipInfo))) add("replay_tick", "TICK  " + std::to_string(RubyReplay::currentTick()));
     if (((hudEnabled && Ruby::on("hud-speed")) || ("hud-speed" == "hud-noclip-accuracy" && noclipInfo) || ("hud-speed" == "hud-noclip-deaths" && noclipInfo))) add("speed", "SPEED  " + fixed(RubyGame::getSpeedMultiplier(), 2) + "x");
     if (((hudEnabled && Ruby::on("hud-noclip-state")) || ("hud-noclip-state" == "hud-noclip-accuracy" && noclipInfo) || ("hud-noclip-state" == "hud-noclip-deaths" && noclipInfo))) {
-        std::string state = Ruby::on("noclip") ? (RubyGame::isNoclipActive() ? "NOCLIP  ACTIVE" : "NOCLIP  ON") : "NOCLIP  OFF";
+        std::string state = RubyGame::isNoclipActive() ? "NOCLIP  ACTIVE" : "NOCLIP  OFF";
         add("noclip_state", state);
     }
 
@@ -2185,10 +2229,11 @@ void RubyOverlay::handleIconTouchEnded() {
         if (Ruby::on("ui-snap-icon")) {
             float snapX = std::max(34.f, m_winSize.width * 0.11f);
             float snapY = std::max(34.f, m_winSize.height * 0.12f);
-            if (p.x < snapX) p.x = std::max(12.f, m_iconSize * 0.52f);
-            else if (p.x > m_winSize.width - snapX) p.x = std::min(m_winSize.width - 12.f, m_winSize.width - m_iconSize * 0.52f);
-            if (p.y < snapY) p.y = std::max(12.f, m_iconSize * 0.52f);
-            else if (p.y > m_winSize.height - snapY) p.y = std::min(m_winSize.height - 12.f, m_winSize.height - m_iconSize * 0.52f);
+            float pad = std::max(12.f, m_iconSize * 0.62f);
+            if (p.x < snapX) p.x = pad;
+            else if (p.x > m_winSize.width - snapX) p.x = std::min(m_winSize.width - 12.f, m_winSize.width - pad);
+            if (p.y < snapY) p.y = pad;
+            else if (p.y > m_winSize.height - snapY) p.y = std::min(m_winSize.height - 12.f, m_winSize.height - pad);
         }
         m_iconDragPos = clampIconPos(p);
         if (m_winSize.width > 0.f && m_winSize.height > 0.f) {
