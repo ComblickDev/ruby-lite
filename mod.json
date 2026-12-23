@@ -1,0 +1,32 @@
+{
+  "geode": "6.1.0",
+  "gd": {
+    "win": "2.2091",
+    "android": "2.2091",
+    "mac": "2.2091",
+    "ios": "2.2091"
+  },
+  "id": "comblickdev.ruby-lite",
+  "name": "Ruby Lite",
+  "version": "v1.0.0",
+  "developer": "ComblickDev",
+  "description": "A polished red liquid-glass mod menu with 200+ tools, HUD widgets, a simple replay system, and an icon hack.",
+  "links": {
+    "source": "https://github.com/ComblickDev/ruby-lite"
+  },
+  "tags": ["universal", "cheat", "interface", "customization"],
+  "resources": {
+    "sprites": [
+      "resources/ruby-icon.png"
+    ]
+  },
+  "settings": {
+    "open-menu-keybind": {
+      "type": "keybind",
+      "name": "Open Ruby Lite",
+      "description": "Open or close the Ruby Lite menu.",
+      "default": "Tab",
+      "category": "universal"
+    }
+  }
+}

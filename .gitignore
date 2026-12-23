@@ -1,0 +1,10 @@
+build/
+build-*/
+.geode/
+.tools/
+.sdk/
+.reference/
+.tmp-test/
+.assets/
+*.log
+.DS_Store
